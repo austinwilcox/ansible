@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   # The point of the slow jobs is catching rot -- dead download URLs, renamed
   # packages, upstream repos that moved -- which happens on upstream's
@@ -23,15 +23,15 @@ jobs:
     name: Lint and syntax check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Install ansible
-        run: pip install ansible ansible-lint
+        run: pip install -r requirements.txt
 
       - name: Syntax check
         run: ansible-playbook local.yml --syntax-check
@@ -56,7 +56,7 @@ jobs:
           - distro: arch
             containerfile: Containerfile.arch
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Log in to ghcr
         run: |
