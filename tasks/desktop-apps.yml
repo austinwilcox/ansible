@@ -9,6 +9,32 @@
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: desktop-apps
 
+# Arch has obsidian and zed in extra as well, so the deb download and the
+# zed.dev install script below are both apt-only.
+- name: Install desktop applications from pacman
+  become: true
+  community.general.pacman:
+    name:
+      - xournalpp
+      - gparted
+      - picard
+      - obsidian
+      - zed
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: desktop-apps
+
+- name: Install Jellyfin Media Player from the AUR
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/tasks/aur.yml"
+  vars:
+    aur_packages:
+      - jellyfin-media-player
+  when: ansible_pkg_mgr == "pacman"
+  tags:
+    - desktop-apps
+    - aur
+
 - name: Download Obsidian deb
   ansible.builtin.get_url:
     url: "https://github.com/obsidianmd/obsidian-releases/releases/download/v{{ obsidian_version }}/obsidian_{{ obsidian_version }}_amd64.deb"
@@ -45,6 +71,7 @@
   ansible.builtin.shell: curl -fsSL https://zed.dev/install.sh | sh
   args:
     creates: "{{ home_dir }}/.local/bin/zed"
+  when: ansible_pkg_mgr == "apt"
   tags: desktop-apps
 
 - name: Add the flathub remote

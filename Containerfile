@@ -2,7 +2,11 @@
 # that CI (and you, locally) can run the playbook against a clean Ubuntu and
 # catch rotted download URLs, renamed apt packages, and broken task ordering
 # before you find them while setting up a real machine.
-FROM ubuntu:noble
+#
+# Built and run with podman; see container-build.sh.
+# Fully qualified: podman has no implicit registry, so a short name fails to
+# resolve unless the host happens to configure unqualified-search-registries.
+FROM docker.io/library/ubuntu:noble
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -34,7 +38,7 @@ RUN userdel --remove ubuntu 2>/dev/null || true && \
 
 USER austin
 
-# local.yml resolves `home_dir` and `user` from $HOME and $USER. Docker sets
+# local.yml resolves `home_dir` and `user` from $HOME and $USER. Podman sets
 # neither, so `user` would come back empty and every `owner:` would fail.
 ENV HOME=/home/austin \
     USER=austin \
@@ -45,9 +49,9 @@ COPY --chown=austin:austin . .
 
 # Tags a container cannot satisfy: they need snapd, netfilter, a display, real
 # input hardware, or the private repos behind the vaulted SSH key. Kept as an
-# env var so docker-build.sh and CI agree on one definition.
+# env var so container-build.sh and CI agree on one definition.
 ENV CONTAINER_SKIP_TAGS=snap,ufw,ssh,dotfiles,zettelkasten,disconnected,neovim,i3,awesome,desktop-apps,nextcloud,kmonad
 
 # Override the args to scope a run, e.g.
-#   docker run --rm new-computer ansible-playbook local.yml --tags rust,node
+#   podman run --rm new-computer-ubuntu ansible-playbook local.yml --tags rust,node
 CMD ["sh", "-c", "ansible-playbook local.yml --skip-tags \"$CONTAINER_SKIP_TAGS\""]

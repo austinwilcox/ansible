@@ -18,6 +18,11 @@
     obsidian_version: "1.13.4"
     jellyfin_media_player_version: "1.12.0"
     nextcloud_sync_dir: "{{ home_dir }}/Nextcloud"
+    # yay builds as the login user but shells out to `sudo pacman -U` to install
+    # what it built. Under Ansible there is no tty for that prompt, so it hangs
+    # forever. This drops in a sudoers rule granting NOPASSWD for pacman only.
+    # Set it false to skip that and install AUR packages by hand instead.
+    aur_pacman_nopasswd: true
 
   pre_tasks:
     # Several tasks stage downloaded debs here. It exists on a desktop install
@@ -47,7 +52,50 @@
       tags:
         - always
 
+    - name: Update pacman cache
+      become: true
+      community.general.pacman:
+        update_cache: true
+      when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+      tags:
+        - always
+
+    # Omarchy is Arch underneath, so ansible_distribution says "Archlinux" and
+    # cannot tell the two apart. It matters because Omarchy already ships
+    # Hyprland, Ghostty, neovim, yazi and friends -- there is no point layering
+    # an X11 window manager on top of it. None of these three markers is
+    # documented as stable, so check all of them.
+    - name: Look for Omarchy markers
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: omarchy_markers
+      loop:
+        - /etc/omarchy-release
+        - /usr/share/omarchy
+        - "{{ home_dir }}/.local/share/omarchy"
+      loop_control:
+        label: "{{ item }}"
+      tags:
+        - always
+
+    - name: Set the Omarchy fact
+      ansible.builtin.set_fact:
+        is_omarchy: "{{ omarchy_markers.results | selectattr('stat.exists') | list | length > 0 }}"
+      tags:
+        - always
+
   tasks:
+    # Tagged `always` because most task files below reach for yay on an Arch
+    # host, and each of them has to work when run on its own with --tags. The
+    # whole file is a `command -v yay` check once the helper is there.
+    - name: Ensure an AUR helper is available
+      ansible.builtin.include_tasks:
+        file: tasks/aur-helper.yml
+      when: ansible_pkg_mgr == "pacman"
+      tags:
+        - always
+        - aur
+
     - name: Install Packages
       ansible.builtin.include_tasks:
         file: tasks/packages.yml
@@ -120,14 +168,19 @@
         file: tasks/ghostty.yml
       tags: ghostty
 
+    # Omarchy is a Hyprland distro; i3 and awesome would pull in a parallel
+    # X11 stack it has no use for. Still reachable there with
+    # `-e is_omarchy=false` if you want it anyway.
     - name: Install i3
       ansible.builtin.include_tasks:
         file: tasks/i3.yml
+      when: not is_omarchy
       tags: i3
 
     - name: Install awesomewm
       ansible.builtin.include_tasks:
         file: tasks/awesome.yml
+      when: not is_omarchy
       tags:
         - awesome
         - awesomewm

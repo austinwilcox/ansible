@@ -8,6 +8,14 @@
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: deno
 
+- name: Install Deno dependencies on Arch
+  become: true
+  community.general.pacman:
+    name: unzip
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: deno
+
 - name: Ensure Downloads folder exists
   ansible.builtin.file:
     path: "{{ home_dir }}/Downloads"

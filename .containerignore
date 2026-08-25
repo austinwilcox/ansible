@@ -2,7 +2,7 @@
 .github
 LICENSE
 readme.md
-docker-build.sh
+container-build.sh
 install-ansible.sh
 
 # The vaulted SSH key is never needed in the image -- the `ssh` tag is in

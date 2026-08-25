@@ -1,0 +1,49 @@
+# Arch counterpart to the Ubuntu Containerfile. Same purpose: run local.yml against
+# a clean Arch so renamed pacman packages and Arch-only task branches break here
+# rather than while setting up a real machine.
+#
+# This is plain Arch, not Omarchy -- Omarchy has no base image, and its installer
+# wants real hardware. So `is_omarchy` is false in here and the Omarchy-specific
+# branches (skipping i3/awesome, the tolerant stow) are NOT covered by CI.
+# Fully qualified for the same reason as the Ubuntu Containerfile: podman does
+# not assume a registry for short names.
+FROM docker.io/library/archlinux:base-devel
+
+# The keyring in the published image lags behind the mirrors often enough that
+# skipping this step gives "signature is unknown trust" on the first install.
+# `pacman-key --init` first because the archlinux-keyring post-install hook
+# wants a local signing key and prints a scary (but harmless) ERROR without one.
+RUN pacman-key --init && \
+    pacman -Sy --noconfirm archlinux-keyring && \
+    pacman -Syu --noconfirm --needed \
+        ansible \
+        ca-certificates \
+        curl \
+        git \
+        sudo \
+        which
+
+# uid 1000 to line up with a real install. Passwordless sudo because `become`
+# has no password to prompt for here -- the same reason the Ubuntu image does it.
+RUN groupadd --gid 1000 austin && \
+    useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash austin && \
+    echo 'austin ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/austin && \
+    chmod 0440 /etc/sudoers.d/austin
+
+USER austin
+
+ENV HOME=/home/austin \
+    USER=austin \
+    PATH=/home/austin/.cargo/bin:/home/austin/.volta/bin:/home/austin/.deno/bin:/home/austin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+WORKDIR /home/austin/ansible
+COPY --chown=austin:austin . .
+
+# Same set as the Ubuntu image, plus:
+#   aur    -- makepkg builds are slow and pull from AUR git on every run
+#   snap   -- snapd is apt-only now, so the task no-ops, but skip it anyway
+# `neovim` stays skipped for the same reason as on Ubuntu: Lazy sync needs the
+# dotfiles, which need the vaulted key.
+ENV CONTAINER_SKIP_TAGS=aur,snap,ufw,ssh,dotfiles,zettelkasten,disconnected,neovim,i3,awesome,desktop-apps,nextcloud,kmonad
+
+CMD ["sh", "-c", "ansible-playbook local.yml --skip-tags \"$CONTAINER_SKIP_TAGS\""]

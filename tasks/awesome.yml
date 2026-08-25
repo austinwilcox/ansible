@@ -30,6 +30,41 @@
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: awesome
 
+# No awesome-extra on Arch, and nothing needs it: lain and freedesktop come from
+# the awesome-copycats clone below. x11-xserver-utils and pulseaudio-utils are
+# Debian bundles, so their pieces are named individually here.
+- name: Install awesomewm and companion packages on Arch
+  become: true
+  community.general.pacman:
+    name:
+      # Window manager
+      - awesome
+      - lua53
+      # Launcher, compositor, notifications, wallpaper
+      - rofi
+      - picom
+      - dunst
+      - feh
+      # Lock and session handling
+      - i3lock
+      - xss-lock
+      - dex
+      - xorg-xrandr
+      - xorg-xset
+      # Tray applets and hardware controls
+      - network-manager-applet
+      - blueman
+      - brightnessctl
+      - playerctl
+      - libpulse
+      - autorandr
+      # Screenshots and font glyphs used by the theme
+      - flameshot
+      - otf-font-awesome
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: awesome
+
 - name: Check how ~/.config/awesome currently exists
   ansible.builtin.stat:
     path: "{{ home_dir }}/.config/awesome"

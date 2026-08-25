@@ -30,6 +30,30 @@
   args:
     chdir: "{{ home_dir }}/.dotfiles"
   changed_when: false
+  when: not is_omarchy
+  tags: dotfiles
+
+# Omarchy ships its own ~/.config (hypr, waybar, ghostty, nvim and more) as real
+# directories, so a plain `stow .` aborts on the first collision and takes the
+# rest of the play with it. Here the conflicts are expected, so record them and
+# print them instead of failing -- the non-conflicting links still get made.
+- name: Stow dotfiles over the Omarchy defaults
+  ansible.builtin.command: stow --verbose --no-folding .
+  args:
+    chdir: "{{ home_dir }}/.dotfiles"
+  register: omarchy_stow
+  changed_when: false
+  failed_when: false
+  when: is_omarchy
+  tags: dotfiles
+
+- name: Report the dotfiles Omarchy already owns
+  ansible.builtin.debug:
+    msg: >-
+      stow left these alone because Omarchy already provides them. Move or
+      delete the Omarchy copy and re-run --tags dotfiles to take them over:
+      {{ omarchy_stow.stderr_lines | select('search', 'existing target') | list }}
+  when: is_omarchy and omarchy_stow.rc != 0
   tags: dotfiles
 
 - name: Stow Obsidian Vimrc
@@ -60,12 +84,21 @@
   failed_when: false
   tags: dotfiles
 
+# Arch has alacritty in extra, so the source build below is apt-only.
+- name: Install Alacritty on Arch
+  become: true
+  community.general.pacman:
+    name: alacritty
+    state: present
+  when: alacritty_exists.rc != 0 and ansible_pkg_mgr == "pacman"
+  tags: dotfiles
+
 - name: Clone Alacritty
   ansible.builtin.git:
     repo: "https://github.com/alacritty/alacritty.git"
     dest: "{{ home_dir }}/alacritty"
     version: master
-  when: alacritty_exists.rc != 0
+  when: alacritty_exists.rc != 0 and ansible_pkg_mgr == "apt"
   tags: dotfiles
 
 - name: Build and install Alacritty
@@ -78,7 +111,17 @@
   args:
     chdir: "{{ home_dir }}/alacritty"
     creates: /usr/local/bin/alacritty
-  when: alacritty_exists.rc != 0
+  when: alacritty_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  tags: dotfiles
+
+# Arch packages the patched fonts individually, which beats a shallow clone of
+# the whole nerd-fonts repo for one family.
+- name: Install UbuntuMono Nerd Font on Arch
+  become: true
+  community.general.pacman:
+    name: ttf-ubuntu-mono-nerd
+    state: present
+  when: ansible_pkg_mgr == "pacman"
   tags: dotfiles
 
 - name: Clone Nerd Fonts
@@ -87,6 +130,7 @@
     depth: 1
     dest: "{{ home_dir }}/nerd-fonts"
     version: master
+  when: ansible_pkg_mgr == "apt"
   tags: dotfiles
 
 - name: Install UbuntuMono Nerd Font
@@ -94,4 +138,5 @@
   args:
     chdir: "{{ home_dir }}/nerd-fonts"
     creates: "{{ home_dir }}/.local/share/fonts/UbuntuMonoNerdFont-Regular.ttf"
+  when: ansible_pkg_mgr == "apt"
   tags: dotfiles

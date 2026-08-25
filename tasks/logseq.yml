@@ -10,15 +10,27 @@
     name:
       - libfuse2
     state: present
-  when: not logseq_installed.stat.exists
+  when: not logseq_installed.stat.exists and ansible_pkg_mgr == "apt"
   tags: logseq
 
+- name: Install Logseq dependencies on Arch
+  become: true
+  community.general.pacman:
+    name: fuse2
+    state: present
+  when: not logseq_installed.stat.exists and ansible_pkg_mgr == "pacman"
+  tags: logseq
+
+# Ubuntu 24.04's AppArmor default blocks unprivileged user namespaces, which
+# every AppImage needs. Arch ships no such restriction, and the sysctl does not
+# exist there.
 - name: Fix AppImages on 24.04
   become: true
   ansible.posix.sysctl:
     name: kernel.apparmor_restrict_unprivileged_userns
     value: "0"
     state: present
+  when: ansible_pkg_mgr == "apt"
   tags: logseq
 
 - name: Download Logseq AppImage

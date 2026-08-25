@@ -14,6 +14,21 @@
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: qmk
 
+- name: Install QMK dependencies on Arch
+  become: true
+  community.general.pacman:
+    name:
+      - avr-gcc
+      - avr-libc
+      - dfu-programmer
+      - dfu-util
+      - git
+      - unzip
+      - python-pip
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: qmk
+
 - name: Clone QMK firmware
   ansible.builtin.git:
     repo: "git@github.com:austinwilcox/qmk_firmware"
@@ -25,9 +40,23 @@
   ansible.builtin.command: python3 -m pip install --user qmk
   args:
     creates: "{{ home_dir }}/.local/bin/qmk"
+  when: ansible_pkg_mgr == "apt"
   tags: qmk
 
+# Arch marks its python install externally-managed, so `pip install --user`
+# refuses to run. The CLI is packaged in extra instead.
+- name: Install QMK CLI on Arch
+  become: true
+  community.general.pacman:
+    name: qmk
+    state: present
+  when: ansible_pkg_mgr == "pacman"
+  tags: qmk
+
+# ~/.local/bin on apt (pip --user), /usr/bin on Arch (pacman).
 - name: Run QMK setup
-  ansible.builtin.command: "{{ home_dir }}/.local/bin/qmk setup"
+  ansible.builtin.command: qmk setup
+  environment:
+    PATH: "{{ home_dir }}/.local/bin:{{ ansible_env.PATH }}"
   changed_when: false
   tags: qmk

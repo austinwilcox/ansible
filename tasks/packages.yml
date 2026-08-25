@@ -68,6 +68,89 @@
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages
 
+# Arch counterpart to the apt list above. Kept as a separate list rather than a
+# name map because a third of the entries are not one-to-one: build-essential is
+# base-devel, tldr is tealdeer, pandoc is pandoc-cli, and clang-format ships
+# inside clang.
+- name: Install packages on Arch
+  become: true
+  community.general.pacman:
+    name:
+      # Core utilities
+      - curl
+      - wget
+      - git
+      - stow
+      - vim
+      - unzip
+      - zip
+      - dos2unix
+      - tree
+      - htop
+      - net-tools
+      - nmap
+      - openssh
+      # Build tools
+      - base-devel
+      - make
+      - cmake
+      - clang
+      - python
+      # Desktop environment
+      - ufw
+      - tmux
+      - fzf
+      - xclip
+      - tealdeer
+      - ripgrep
+      - lxappearance
+      # Applications
+      - gimp
+      - thunar
+      - pavucontrol
+      - virt-manager
+      - libreoffice-fresh
+      - podman
+      - podman-compose
+      - filezilla
+      - flameshot
+      - okular
+      - meld
+      - obs-studio
+      - flatpak
+      - syncthing
+      - hugo
+      - pandoc-cli
+      - zsh
+      # In the Arch repos, so no deb download needed further down this file
+      - fastfetch
+      - helix
+      # Libraries
+      - freetype2
+      - fontconfig
+      - libxcb
+      - libxkbcommon
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: packages
+
+# screenkey and peek are the two apt entries with no repo package on Arch. The
+# three snaps below have no snapd on Arch either, so they come from here too.
+- name: Install AUR packages
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/tasks/aur.yml"
+  vars:
+    aur_packages:
+      - screenkey
+      - peek
+      - bruno-bin
+      - mailspring
+      - losslesscut-bin
+  when: ansible_pkg_mgr == "pacman"
+  tags:
+    - packages
+    - aur
+
 - name: Install snap packages on Linux
   become: true
   community.general.snap:
@@ -76,7 +159,7 @@
       - mailspring
       - losslesscut
     state: present
-  when: ansible_system == "Linux"
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   # `snap` tag lets containers skip this -- snapd needs a real init system.
   tags:
     - packages

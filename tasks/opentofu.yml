@@ -65,3 +65,13 @@
     state: present
   when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: opentofu
+
+# In the Arch repos, so none of the keyring dance above applies. The binary is
+# still `tofu`; the package is named opentofu.
+- name: Install OpenTofu on Arch
+  become: true
+  community.general.pacman:
+    name: opentofu
+    state: present
+  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
+  tags: opentofu
