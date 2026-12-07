@@ -1,0 +1,16 @@
+# pipx keeps ansible-lint and the ansible-core it pins in their own venv, so it
+# cannot clash with the PPA ansible that runs this playbook.
+- name: Install pipx
+  become: true
+  ansible.builtin.apt:
+    name: pipx
+    state: present
+  tags: ansible-lint
+
+# A plain command rather than community.general.pipx: that module needs pipx
+# 1.7+, and noble ships 1.4.3.
+- name: Install ansible-lint
+  ansible.builtin.command: pipx install ansible-lint
+  args:
+    creates: "{{ home_dir }}/.local/bin/ansible-lint"
+  tags: ansible-lint

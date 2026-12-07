@@ -4,7 +4,6 @@
     content: "uinput\n"
     dest: /etc/modules-load.d/uinput.conf
     mode: "0644"
-  when: ansible_system == "Linux"
   tags: kmonad
 
 - name: Load uinput module now
@@ -12,7 +11,6 @@
   community.general.modprobe:
     name: uinput
     state: present
-  when: ansible_system == "Linux"
   tags: kmonad
 
 - name: Add user to input group (for /dev/uinput access)
@@ -21,7 +19,6 @@
     name: "{{ user }}"
     groups: input
     append: true
-  when: ansible_system == "Linux"
   tags: kmonad
 
 - name: Create udev rule for kmonad uinput access
@@ -31,7 +28,6 @@
     dest: /etc/udev/rules.d/90-kmonad.rules
     mode: "0644"
   notify: reload udev
-  when: ansible_system == "Linux"
   tags: kmonad
 
 - name: Stow kmonad files from dotfiles
@@ -39,7 +35,6 @@
   args:
     chdir: "{{ home_dir }}/.dotfiles"
   changed_when: false
-  when: ansible_system == "Linux"
   tags: kmonad
 
 - name: Add kmonad to crontab for reboot
@@ -48,42 +43,4 @@
     path: /etc/crontab
     line: "@reboot root {{ home_dir }}/kmonad/kmonad {{ home_dir }}/kmonad/kmonad-layouts/colemak-dh-extend-ansi.kbd"
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-  tags: kmonad
-
-# Arch installs no cron daemon at all, so /etc/crontab would be a file nothing
-# reads. A unit is the better fit anyway: kmonad gets restarted if it dies, and
-# `systemctl status kmonad` says why when the keyboard stops responding.
-- name: Install the kmonad systemd unit on Arch
-  become: true
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/kmonad.service
-    mode: "0644"
-    content: |
-      [Unit]
-      Description=kmonad (Colemak-DH)
-      # Without this kmonad can start before the keyboard's event device exists
-      # and exit immediately with "device not found".
-      After=systemd-udev-settle.service
-      Wants=systemd-udev-settle.service
-
-      [Service]
-      Type=simple
-      ExecStart={{ home_dir }}/kmonad/kmonad {{ home_dir }}/kmonad/kmonad-layouts/colemak-dh-extend-ansi.kbd
-      Restart=always
-      RestartSec=3
-      Nice=-20
-
-      [Install]
-      WantedBy=multi-user.target
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
-  tags: kmonad
-
-- name: Enable the kmonad service on Arch
-  become: true
-  ansible.builtin.systemd_service:
-    name: kmonad.service
-    enabled: true
-    daemon_reload: true
-  when: ansible_pkg_mgr == "pacman" and ansible_service_mgr == "systemd"
   tags: kmonad

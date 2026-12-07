@@ -18,29 +18,4 @@
       - brightnessctl
       - network-manager-gnome
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-  tags: i3
-
-- name: Install i3 and companion packages on Arch
-  become: true
-  community.general.pacman:
-    name:
-      - i3-wm
-      - i3lock
-      - i3status
-      # suckless-tools is Debian's bundle; dmenu is the part i3 actually uses
-      - dmenu
-      - rofi
-      - feh
-      - picom
-      - dunst
-      - polybar
-      - dex
-      - xss-lock
-      - autorandr
-      - blueman
-      - brightnessctl
-      - network-manager-applet
-    state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
   tags: i3

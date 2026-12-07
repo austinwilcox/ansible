@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
-# Build a test image and run the playbook inside it. With no arguments this runs
-# everything a container can satisfy; the tags it cannot are listed in
-# CONTAINER_SKIP_TAGS in the Containerfile for that distro.
+# Build an Ubuntu test image and run the playbook inside it. With no arguments
+# this runs everything a container can satisfy; the tags it cannot are listed in
+# CONTAINER_SKIP_TAGS in the Containerfile.
 #
-#   ./container-build.sh                        # Ubuntu, everything
-#   ./container-build.sh --tags rust,node       # Ubuntu, scoped
-#   DISTRO=arch ./container-build.sh            # Arch, everything
-#   DISTRO=arch ./container-build.sh --tags packages
+#   ./container-build.sh                                 # 24.04, everything
+#   ./container-build.sh --tags rust,node                # 24.04, scoped
+#   UBUNTU_VERSION=26.04 ./container-build.sh            # 26.04, everything
+#   UBUNTU_VERSION=26.04 ./container-build.sh --tags gh
 set -euo pipefail
 
-DISTRO="${DISTRO:-ubuntu}"
+UBUNTU_VERSION="${UBUNTU_VERSION:-24.04}"
 
-case "$DISTRO" in
-    ubuntu) containerfile=Containerfile ;;
-    arch) containerfile=Containerfile.arch ;;
+case "$UBUNTU_VERSION" in
+    24.04 | 26.04) ;;
     *)
-        echo "Unknown DISTRO '$DISTRO' (expected ubuntu or arch)." >&2
+        echo "Unsupported UBUNTU_VERSION '$UBUNTU_VERSION' (expected 24.04 or 26.04)." >&2
         exit 1
         ;;
 esac
 
-image="new-computer-$DISTRO"
+image="new-computer-ubuntu-$UBUNTU_VERSION"
 
-podman build -f "$containerfile" -t "$image" .
+podman build -f Containerfile --build-arg UBUNTU_VERSION="$UBUNTU_VERSION" -t "$image" .
 
 if [ "$#" -eq 0 ]; then
     exec podman run --rm -it "$image"

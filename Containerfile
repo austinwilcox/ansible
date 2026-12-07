@@ -6,7 +6,10 @@
 # Built and run with podman; see container-build.sh.
 # Fully qualified: podman has no implicit registry, so a short name fails to
 # resolve unless the host happens to configure unqualified-search-registries.
-FROM docker.io/library/ubuntu:noble
+# One image per supported release: 24.04 (noble) by default, 26.04 (resolute)
+# with --build-arg UBUNTU_VERSION=26.04.
+ARG UBUNTU_VERSION=24.04
+FROM docker.io/library/ubuntu:${UBUNTU_VERSION}
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -27,7 +30,7 @@ RUN apt-get update && \
     apt-get update && \
     apt-get install -y --no-install-recommends ansible
 
-# ubuntu:noble ships a stock `ubuntu` account on uid 1000. Reclaim that uid so
+# The ubuntu images ship a stock `ubuntu` account on uid 1000. Reclaim that uid so
 # the test user lines up with the uid on a real install. Tasks that use `become`
 # need passwordless sudo, since there is no password to prompt for here.
 RUN userdel --remove ubuntu 2>/dev/null || true && \
@@ -48,10 +51,10 @@ WORKDIR /home/austin/ansible
 COPY --chown=austin:austin . .
 
 # Tags a container cannot satisfy: they need snapd, netfilter, a display, real
-# input hardware, or the private repos behind the vaulted SSH key. Kept as an
+# input hardware, or private repos that need an SSH key. Kept as an
 # env var so container-build.sh and CI agree on one definition.
-ENV CONTAINER_SKIP_TAGS=snap,ufw,ssh,dotfiles,zettelkasten,disconnected,neovim,i3,awesome,desktop-apps,nextcloud,kmonad
+ENV CONTAINER_SKIP_TAGS=snap,ufw,dotfiles,zettelkasten,disconnected,neovim,i3,awesome,desktop-apps,nextcloud,kmonad,vial
 
 # Override the args to scope a run, e.g.
-#   podman run --rm new-computer-ubuntu ansible-playbook local.yml --tags rust,node
+#   podman run --rm new-computer-ubuntu-24.04 ansible-playbook local.yml --tags rust,node
 CMD ["sh", "-c", "ansible-playbook local.yml --skip-tags \"$CONTAINER_SKIP_TAGS\""]

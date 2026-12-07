@@ -5,7 +5,10 @@
   failed_when: false
   tags: yazi
 
+# Since 26.x the yazi-fm and yazi-cli crates refuse to build directly
+# (their build.rs panics); upstream's yazi-build crate builds and installs
+# both the `yazi` and `ya` binaries.
 - name: Install yazi
-  ansible.builtin.command: "{{ home_dir }}/.cargo/bin/cargo install --locked yazi-fm yazi-cli"
+  ansible.builtin.command: "{{ home_dir }}/.cargo/bin/cargo install --force yazi-build"
   when: yazi_exists.rc != 0
   tags: yazi

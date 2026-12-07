@@ -5,15 +5,6 @@
   ansible.builtin.apt:
     name: unzip
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-  tags: deno
-
-- name: Install Deno dependencies on Arch
-  become: true
-  community.general.pacman:
-    name: unzip
-    state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
   tags: deno
 
 - name: Ensure Downloads folder exists
@@ -23,11 +14,18 @@
     mode: "0755"
   tags: deno
 
+- name: Check if Deno is installed
+  ansible.builtin.stat:
+    path: "{{ home_dir }}/.deno/bin/deno"
+  register: deno_installed
+  tags: deno
+
 - name: Download Deno installer
   ansible.builtin.get_url:
     url: https://deno.land/x/install/install.sh
     dest: "{{ home_dir }}/Downloads/install-deno.sh"
     mode: "0755"
+  when: not deno_installed.stat.exists
   tags: deno
 
 - name: Install Deno

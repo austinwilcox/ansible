@@ -5,8 +5,6 @@
   failed_when: false
   tags: docker
 
-# Everything from here down to "Install Docker packages" is apt-only: Arch
-# carries docker in extra, so there is no third-party repo or key to add.
 - name: Install Docker prerequisites
   become: true
   ansible.builtin.apt:
@@ -14,7 +12,7 @@
       - ca-certificates
       - gnupg
     state: present
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: docker_exists.rc != 0
   tags: docker
 
 - name: Add Docker GPG key
@@ -25,7 +23,7 @@
     chmod a+r /etc/apt/keyrings/docker.asc
   args:
     creates: /etc/apt/keyrings/docker.asc
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: docker_exists.rc != 0
   tags: docker
 
 - name: Add Docker repository
@@ -34,14 +32,14 @@
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" > /etc/apt/sources.list.d/docker.list
   args:
     creates: /etc/apt/sources.list.d/docker.list
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: docker_exists.rc != 0
   tags: docker
 
 - name: Update apt cache after adding Docker repo
   become: true
   ansible.builtin.apt:
     update_cache: true
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: docker_exists.rc != 0
   tags: docker
 
 - name: Install Docker packages
@@ -54,30 +52,7 @@
       - docker-buildx-plugin
       - docker-compose-plugin
     state: present
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "apt"
-  tags: docker
-
-- name: Install Docker packages on Arch
-  become: true
-  community.general.pacman:
-    name:
-      - docker
-      - docker-buildx
-      - docker-compose
-    state: present
-  when: docker_exists.rc != 0 and ansible_pkg_mgr == "pacman"
-  tags: docker
-
-# The apt packages enable and start docker.service themselves; the Arch package
-# deliberately does not, so do it here. Skipped in a container, where there is
-# no systemd to talk to.
-- name: Enable and start the docker service on Arch
-  become: true
-  ansible.builtin.systemd_service:
-    name: docker.service
-    enabled: true
-    state: started
-  when: ansible_pkg_mgr == "pacman" and ansible_service_mgr == "systemd"
+  when: docker_exists.rc != 0
   tags: docker
 
 - name: Add user to docker group

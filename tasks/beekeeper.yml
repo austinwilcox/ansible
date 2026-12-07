@@ -1,0 +1,56 @@
+# Beekeeper Studio as an AppImage, always the latest GitHub release. The
+# installed release tag is recorded next to the binary, so a re-run downloads
+# only when upstream has published something newer.
+#
+# No AppArmor change is needed on 24.04+: the AppImage's own AppRun detects
+# that unprivileged user namespaces are blocked and launches with --no-sandbox.
+- name: Install AppImage runtime dependency
+  become: true
+  ansible.builtin.apt:
+    name: libfuse2t64
+    state: present
+  tags: beekeeper
+
+- name: Look up the latest Beekeeper Studio release
+  ansible.builtin.uri:
+    url: https://api.github.com/repos/beekeeper-studio/beekeeper-studio/releases/latest
+    headers:
+      Accept: application/vnd.github+json
+  register: beekeeper_release
+  tags: beekeeper
+
+# The release also carries an -arm64 AppImage; this matches only the x86_64 one.
+- name: Pick the x86_64 AppImage from the release
+  ansible.builtin.set_fact:
+    beekeeper_appimage: >-
+      {{ beekeeper_release.json.assets
+         | selectattr('name', 'match', '^Beekeeper-Studio-[0-9.]+\.AppImage$')
+         | first }}
+  tags: beekeeper
+
+- name: Read the installed Beekeeper Studio release
+  ansible.builtin.slurp:
+    src: /usr/local/share/beekeeper-studio.release
+  register: beekeeper_installed
+  failed_when: false
+  tags: beekeeper
+
+- name: Install Beekeeper Studio {{ beekeeper_release.json.tag_name }}
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ beekeeper_appimage.browser_download_url }}"
+    dest: /usr/local/bin/Beekeeper-Studio
+    mode: "0755"
+    force: true
+  when: >-
+    beekeeper_installed.content is not defined
+    or (beekeeper_installed.content | b64decode | trim) != beekeeper_release.json.tag_name
+  tags: beekeeper
+
+- name: Record the installed Beekeeper Studio release
+  become: true
+  ansible.builtin.copy:
+    content: "{{ beekeeper_release.json.tag_name }}\n"
+    dest: /usr/local/share/beekeeper-studio.release
+    mode: "0644"
+  tags: beekeeper

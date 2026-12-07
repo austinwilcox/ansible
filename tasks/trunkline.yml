@@ -1,0 +1,12 @@
+# Only the first install is pinned; after that `tl update` keeps it current.
+- name: Install Trunkline
+  become: true
+  ansible.builtin.unarchive:
+    src: "https://github.com/austinwilcox/Trunkline/releases/download/v{{ trunkline_version }}/tl-{{ trunkline_version }}-linux-x86_64.tar.gz"
+    dest: /usr/local/bin
+    remote_src: true
+    include:
+      - tl
+    mode: "0755"
+    creates: /usr/local/bin/tl
+  tags: trunkline

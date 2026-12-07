@@ -21,23 +21,6 @@
       - unzip
       - gettext
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-  tags: neovim
-
-# base-devel covers make, autoconf, automake, libtool, pkgconf and gcc, so this
-# list is much shorter than the apt one. Note `ninja`, not ninja-build.
-- name: Install neovim build dependencies on Arch
-  become: true
-  community.general.pacman:
-    name:
-      - base-devel
-      - cmake
-      - ninja
-      - unzip
-      - gettext
-      - curl
-    state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
   tags: neovim
 
 - name: Clone Neovim

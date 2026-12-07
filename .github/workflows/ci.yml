@@ -39,10 +39,10 @@ jobs:
       - name: Lint
         run: ansible-lint
 
-  # Built and pushed once per distro so the run jobs below share one image
-  # instead of each rebuilding it. podman is preinstalled on the runners.
+  # Built and pushed once per Ubuntu release so the run jobs below share one
+  # image instead of each rebuilding it. podman is preinstalled on the runners.
   build:
-    name: "Build test image: ${{ matrix.distro }}"
+    name: "Build test image: ${{ matrix.ubuntu }}"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,11 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - distro: ubuntu
-            containerfile: Containerfile
-          - distro: arch
-            containerfile: Containerfile.arch
+        ubuntu: ["24.04", "26.04"]
     steps:
       - uses: actions/checkout@v5
 
@@ -66,21 +62,17 @@ jobs:
 
       - name: Build and push
         env:
-          IMAGE: ${{ env.IMAGE_PREFIX }}-${{ matrix.distro }}:${{ github.sha }}
-          CONTAINERFILE: ${{ matrix.containerfile }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}-ubuntu-${{ matrix.ubuntu }}:${{ github.sha }}
         run: |
-          podman build --layers -f "$CONTAINERFILE" -t "$IMAGE" .
+          podman build --layers -f Containerfile \
+            --build-arg UBUNTU_VERSION="${{ matrix.ubuntu }}" -t "$IMAGE" .
           podman push "$IMAGE"
 
   # Fast feedback on every push. Each bucket is its own job so one broken
   # upstream does not mask the others, and so a red X tells you which area
   # broke without opening the log.
-  #
-  # Spelled out rather than a distro x bucket cross product: `include` entries
-  # that introduce new keys do not cross-multiply cleanly against a base
-  # matrix, they get merged into the first matching combination instead.
   smoke:
-    name: "Run: ${{ matrix.distro }} / ${{ matrix.name }}"
+    name: "Run: ${{ matrix.ubuntu }} / ${{ matrix.bucket.name }}"
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -90,15 +82,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { distro: ubuntu, name: packages, tags: "packages,git" }
-          - { distro: ubuntu, name: languages, tags: "rust,node,deno" }
-          - { distro: ubuntu, name: tooling, tags: "tmux,opentofu,docker" }
-          - { distro: ubuntu, name: browsers, tags: "brave,ghostty" }
-          - { distro: arch, name: packages, tags: "packages,git" }
-          - { distro: arch, name: languages, tags: "rust,node,deno" }
-          - { distro: arch, name: tooling, tags: "tmux,opentofu,docker" }
-          - { distro: arch, name: browsers, tags: "brave,ghostty" }
+        ubuntu: ["24.04", "26.04"]
+        bucket:
+          - { name: packages, tags: "packages,git" }
+          - { name: languages, tags: "rust,node,deno" }
+          - { name: tooling, tags: "tmux,opentofu,docker" }
+          - { name: cli, tags: "gh,trunkline,starship,ansible-lint" }
+          - { name: browsers, tags: "brave,ghostty" }
     steps:
       - name: Log in to ghcr
         run: |
@@ -106,12 +96,12 @@ jobs:
             -u "${{ github.actor }}" \
             -p "${{ secrets.GITHUB_TOKEN }}"
 
-      # CONTAINER_SKIP_TAGS is baked into the image, so each Containerfile stays
-      # the single definition of what that distro's container cannot satisfy.
+      # CONTAINER_SKIP_TAGS is baked into the image, so the Containerfile stays
+      # the single definition of what a container cannot satisfy.
       - name: Run playbook
         env:
-          TAGS: ${{ matrix.tags }}
-          IMAGE: ${{ env.IMAGE_PREFIX }}-${{ matrix.distro }}:${{ github.sha }}
+          TAGS: ${{ matrix.bucket.tags }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}-ubuntu-${{ matrix.ubuntu }}:${{ github.sha }}
         run: |
           podman run --rm -e TAGS "$IMAGE" sh -c \
             'ansible-playbook local.yml --tags "$TAGS" --skip-tags "$CONTAINER_SKIP_TAGS"'
@@ -120,7 +110,7 @@ jobs:
   # `changed` here is one that redoes work on every laptop rebuild. This tag set
   # is clean today, so keep it blocking to stop it regressing.
   idempotence:
-    name: "Idempotence: ${{ matrix.distro }}"
+    name: "Idempotence: ${{ matrix.ubuntu }}"
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -130,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [ubuntu, arch]
+        ubuntu: ["24.04", "26.04"]
     steps:
       - name: Log in to ghcr
         run: |
@@ -140,8 +130,8 @@ jobs:
 
       - name: Run playbook twice, second run must report no changes
         env:
-          TAGS: packages,git,tmux,opentofu
-          IMAGE: ${{ env.IMAGE_PREFIX }}-${{ matrix.distro }}:${{ github.sha }}
+          TAGS: packages,git,tmux,opentofu,gh,trunkline,starship
+          IMAGE: ${{ env.IMAGE_PREFIX }}-ubuntu-${{ matrix.ubuntu }}:${{ github.sha }}
         run: |
           podman run --rm -e TAGS "$IMAGE" bash -c '
             set -euo pipefail
@@ -154,7 +144,7 @@ jobs:
   # Cargo builds -- correct, but far too slow to sit on every push. This is the
   # job that catches crates.io and rustc breakage.
   slow:
-    name: "Slow: cargo tools (${{ matrix.distro }})"
+    name: "Slow: cargo tools (${{ matrix.ubuntu }})"
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
@@ -165,7 +155,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [ubuntu, arch]
+        ubuntu: ["24.04", "26.04"]
     steps:
       - name: Log in to ghcr
         run: |
@@ -176,7 +166,7 @@ jobs:
       - name: Run playbook
         env:
           TAGS: rust,yazi,cli-tools
-          IMAGE: ${{ env.IMAGE_PREFIX }}-${{ matrix.distro }}:${{ github.sha }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}-ubuntu-${{ matrix.ubuntu }}:${{ github.sha }}
         run: |
           podman run --rm -e TAGS "$IMAGE" sh -c \
             'ansible-playbook local.yml --tags "$TAGS" --skip-tags "$CONTAINER_SKIP_TAGS"'

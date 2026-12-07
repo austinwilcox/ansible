@@ -14,17 +14,23 @@
     helix_deb_version: "25.7.1"
     ghostty_version: "1.3.1-0-ppa2"
     ghostty_deb_version: "1.3.1-0.ppa2"
-    logseq_version: "0.10.9"
     obsidian_version: "1.13.4"
     jellyfin_media_player_version: "1.12.0"
+    trunkline_version: "0.5.0"
+    vial_version: "0.7.5"
     nextcloud_sync_dir: "{{ home_dir }}/Nextcloud"
-    # yay builds as the login user but shells out to `sudo pacman -U` to install
-    # what it built. Under Ansible there is no tty for that prompt, so it hangs
-    # forever. This drops in a sudoers rule granting NOPASSWD for pacman only.
-    # Set it false to skip that and install AUR packages by hand instead.
-    aur_pacman_nopasswd: true
 
   pre_tasks:
+    # Only Ubuntu is supported. Fail up front rather than halfway through on an
+    # apt task that does not exist elsewhere.
+    - name: Require Ubuntu
+      ansible.builtin.assert:
+        that: ansible_distribution == "Ubuntu"
+        fail_msg: "This playbook only supports Ubuntu (found {{ ansible_distribution }})."
+        quiet: true
+      tags:
+        - always
+
     # Several tasks stage downloaded debs here. It exists on a desktop install
     # but not on a minimal one, so do not assume it.
     - name: Ensure Downloads folder exists
@@ -35,67 +41,16 @@
       tags:
         - always
 
-    - name: Detect if I am on a mac
-      ansible.builtin.stat:
-        path: /usr/local/Homebrew/bin/brew
-      register: is_brew_installed
-      tags:
-        - always
-
     - name: Update apt cache
       become: true
       ansible.builtin.apt:
         force_apt_get: true
         update_cache: true
         cache_valid_time: 3600
-      when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-      tags:
-        - always
-
-    - name: Update pacman cache
-      become: true
-      community.general.pacman:
-        update_cache: true
-      when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
-      tags:
-        - always
-
-    # Omarchy is Arch underneath, so ansible_distribution says "Archlinux" and
-    # cannot tell the two apart. It matters because Omarchy already ships
-    # Hyprland, Ghostty, neovim, yazi and friends -- there is no point layering
-    # an X11 window manager on top of it. None of these three markers is
-    # documented as stable, so check all of them.
-    - name: Look for Omarchy markers
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      register: omarchy_markers
-      loop:
-        - /etc/omarchy-release
-        - /usr/share/omarchy
-        - "{{ home_dir }}/.local/share/omarchy"
-      loop_control:
-        label: "{{ item }}"
-      tags:
-        - always
-
-    - name: Set the Omarchy fact
-      ansible.builtin.set_fact:
-        is_omarchy: "{{ omarchy_markers.results | selectattr('stat.exists') | list | length > 0 }}"
       tags:
         - always
 
   tasks:
-    # Tagged `always` because most task files below reach for yay on an Arch
-    # host, and each of them has to work when run on its own with --tags. The
-    # whole file is a `command -v yay` check once the helper is there.
-    - name: Ensure an AUR helper is available
-      ansible.builtin.include_tasks:
-        file: tasks/aur-helper.yml
-      when: ansible_pkg_mgr == "pacman"
-      tags:
-        - always
-        - aur
-
     - name: Install Packages
       ansible.builtin.include_tasks:
         file: tasks/packages.yml
@@ -110,6 +65,26 @@
       ansible.builtin.include_tasks:
         file: tasks/git-setup.yml
       tags: git
+
+    - name: Install GitHub CLI
+      ansible.builtin.include_tasks:
+        file: tasks/gh.yml
+      tags: gh
+
+    - name: Install Trunkline
+      ansible.builtin.include_tasks:
+        file: tasks/trunkline.yml
+      tags: trunkline
+
+    - name: Install starship
+      ansible.builtin.include_tasks:
+        file: tasks/starship.yml
+      tags: starship
+
+    - name: Install ansible-lint
+      ansible.builtin.include_tasks:
+        file: tasks/ansible-lint.yml
+      tags: ansible-lint
 
     - name: Setup git ssh and openssh server
       ansible.builtin.include_tasks:
@@ -168,19 +143,14 @@
         file: tasks/ghostty.yml
       tags: ghostty
 
-    # Omarchy is a Hyprland distro; i3 and awesome would pull in a parallel
-    # X11 stack it has no use for. Still reachable there with
-    # `-e is_omarchy=false` if you want it anyway.
     - name: Install i3
       ansible.builtin.include_tasks:
         file: tasks/i3.yml
-      when: not is_omarchy
       tags: i3
 
     - name: Install awesomewm
       ansible.builtin.include_tasks:
         file: tasks/awesome.yml
-      when: not is_omarchy
       tags:
         - awesome
         - awesomewm
@@ -189,6 +159,11 @@
       ansible.builtin.include_tasks:
         file: tasks/kmonad.yml
       tags: kmonad
+
+    - name: Install Vial
+      ansible.builtin.include_tasks:
+        file: tasks/vial.yml
+      tags: vial
 
     - name: Install Yazi
       ansible.builtin.include_tasks:
@@ -199,6 +174,11 @@
       ansible.builtin.include_tasks:
         file: tasks/cli-tools.yml
       tags: cli-tools
+
+    - name: Install Beekeeper Studio
+      ansible.builtin.include_tasks:
+        file: tasks/beekeeper.yml
+      tags: beekeeper
 
     - name: Install desktop applications
       ansible.builtin.include_tasks:

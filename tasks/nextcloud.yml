@@ -6,7 +6,6 @@
     name: flathub
     flatpakrepo_url: https://flathub.org/repo/flathub.flatpakrepo
     state: present
-  when: ansible_facts["system"] == "Linux"
   tags: nextcloud
 
 # Ubuntu 24.04 ships 3.11.0 in apt; flathub tracks upstream, so use flatpak.
@@ -16,7 +15,6 @@
     name:
       - com.nextcloud.desktopclient.nextcloud
     state: present
-  when: ansible_facts["system"] == "Linux"
   tags: nextcloud
 
 # The client stores its account in ~/.config/Nextcloud/nextcloud.cfg, but the

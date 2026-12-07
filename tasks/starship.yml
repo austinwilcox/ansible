@@ -1,0 +1,28 @@
+# Not in noble's archive, so use upstream's installer on every release for one
+# consistent install path.
+- name: Check if starship is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/starship
+  register: starship_installed
+  tags: starship
+
+- name: Download the starship installer
+  ansible.builtin.get_url:
+    url: https://starship.rs/install.sh
+    dest: /tmp/install-starship.sh
+    mode: "0755"
+  when: not starship_installed.stat.exists
+  tags: starship
+
+- name: Install starship
+  become: true
+  ansible.builtin.command: /tmp/install-starship.sh --yes --bin-dir /usr/local/bin
+  args:
+    creates: /usr/local/bin/starship
+  tags: starship
+
+- name: Clean up the starship installer
+  ansible.builtin.file:
+    path: /tmp/install-starship.sh
+    state: absent
+  tags: starship

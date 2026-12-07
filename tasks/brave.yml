@@ -5,8 +5,6 @@
   failed_when: false
   tags: brave
 
-# apt-transport-https is an apt concept, so this whole step is apt-only. On Arch
-# curl comes from packages.yml and yay pulls in whatever else it needs.
 - name: Install Brave dependencies
   become: true
   ansible.builtin.apt:
@@ -14,24 +12,11 @@
       - curl
       - apt-transport-https
     state: present
-  when: brave_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: brave_exists.rc != 0
   tags: brave
 
-# install.sh adds an apt or dnf repo and bails out on anything else, so Arch
-# goes through the AUR instead.
 - name: Install Brave browser
   become: true
   ansible.builtin.shell: curl -fsS https://dl.brave.com/install.sh | sh
-  when: brave_exists.rc != 0 and ansible_pkg_mgr == "apt"
+  when: brave_exists.rc != 0
   tags: brave
-
-- name: Install Brave browser from the AUR
-  ansible.builtin.include_tasks:
-    file: "{{ playbook_dir }}/tasks/aur.yml"
-  vars:
-    aur_packages:
-      - brave-bin
-  when: brave_exists.rc != 0 and ansible_pkg_mgr == "pacman"
-  tags:
-    - brave
-    - aur

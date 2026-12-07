@@ -1,11 +1,3 @@
-- name: Install Homebrew
-  become: true
-  ansible.builtin.command: "/bin/bash -c '{{ url }}'"
-  vars:
-    url: "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
-  when: ansible_system == "Darwin" and not is_brew_installed.stat.exists
-  tags: packages
-
 - name: Install packages on Linux
   become: true
   ansible.builtin.apt:
@@ -37,7 +29,7 @@
       - fzf
       - xclip
       - screenkey
-      - tldr
+      - tealdeer  # the `tldr` command; Ubuntu dropped the `tldr` package in 26.04
       - ripgrep
       - lxappearance
       # Applications
@@ -65,91 +57,7 @@
       - libxcb-xfixes0-dev
       - libxkbcommon-dev
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages
-
-# Arch counterpart to the apt list above. Kept as a separate list rather than a
-# name map because a third of the entries are not one-to-one: build-essential is
-# base-devel, tldr is tealdeer, pandoc is pandoc-cli, and clang-format ships
-# inside clang.
-- name: Install packages on Arch
-  become: true
-  community.general.pacman:
-    name:
-      # Core utilities
-      - curl
-      - wget
-      - git
-      - stow
-      - vim
-      - unzip
-      - zip
-      - dos2unix
-      - tree
-      - htop
-      - net-tools
-      - nmap
-      - openssh
-      # Build tools
-      - base-devel
-      - make
-      - cmake
-      - clang
-      - python
-      # Desktop environment
-      - ufw
-      - tmux
-      - fzf
-      - xclip
-      - tealdeer
-      - ripgrep
-      - lxappearance
-      # Applications
-      - gimp
-      - thunar
-      - pavucontrol
-      - virt-manager
-      - libreoffice-fresh
-      - podman
-      - podman-compose
-      - filezilla
-      - flameshot
-      - okular
-      - meld
-      - obs-studio
-      - flatpak
-      - syncthing
-      - hugo
-      - pandoc-cli
-      - zsh
-      # In the Arch repos, so no deb download needed further down this file
-      - fastfetch
-      - helix
-      # Libraries
-      - freetype2
-      - fontconfig
-      - libxcb
-      - libxkbcommon
-    state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
-  tags: packages
-
-# screenkey and peek are the two apt entries with no repo package on Arch. The
-# three snaps below have no snapd on Arch either, so they come from here too.
-- name: Install AUR packages
-  ansible.builtin.include_tasks:
-    file: "{{ playbook_dir }}/tasks/aur.yml"
-  vars:
-    aur_packages:
-      - screenkey
-      - peek
-      - bruno-bin
-      - mailspring
-      - losslesscut-bin
-  when: ansible_pkg_mgr == "pacman"
-  tags:
-    - packages
-    - aur
 
 - name: Install snap packages on Linux
   become: true
@@ -159,33 +67,10 @@
       - mailspring
       - losslesscut
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   # `snap` tag lets containers skip this -- snapd needs a real init system.
   tags:
     - packages
     - snap
-
-- name: Install Packages on Darwin
-  become: true
-  community.general.homebrew:
-    name:
-      - curl
-      - stow
-      - vim
-      - git
-      - ufw
-      - tmux
-      - fzf
-      - gimp
-      - xclip
-      - screenkey
-      - tldr
-      - ripgrep
-      - unzip
-      - brave
-    state: present
-  when: is_brew_installed.stat.exists
-  tags: packages
 
 # Neither fastfetch nor helix is in the Ubuntu repos. Both publish a deb with
 # every GitHub release.
@@ -194,14 +79,12 @@
     url: "https://github.com/fastfetch-cli/fastfetch/releases/download/{{ fastfetch_version }}/fastfetch-linux-amd64.deb"
     dest: "{{ home_dir }}/Downloads/fastfetch-{{ fastfetch_version }}-amd64.deb"
     mode: "0644"
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages
 
 - name: Install fastfetch
   become: true
   ansible.builtin.apt:
     deb: "{{ home_dir }}/Downloads/fastfetch-{{ fastfetch_version }}-amd64.deb"
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages
 
 - name: Download helix deb
@@ -209,12 +92,10 @@
     url: "https://github.com/helix-editor/helix/releases/download/{{ helix_version }}/helix_{{ helix_deb_version }}-1_amd64.deb"
     dest: "{{ home_dir }}/Downloads/helix_{{ helix_deb_version }}-1_amd64.deb"
     mode: "0644"
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages
 
 - name: Install helix
   become: true
   ansible.builtin.apt:
     deb: "{{ home_dir }}/Downloads/helix_{{ helix_deb_version }}-1_amd64.deb"
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: packages

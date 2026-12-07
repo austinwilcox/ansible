@@ -7,7 +7,6 @@
       - curl
       - gnupg
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
   tags: opentofu
 
 - name: Create the apt keyrings directory
@@ -16,7 +15,6 @@
     path: /etc/apt/keyrings
     state: directory
     mode: "0755"
-  when: ansible_pkg_mgr == "apt"
   tags: opentofu
 
 # The repo is signed by two keys: the project key and the packagecloud repo key.
@@ -31,7 +29,6 @@
     - { name: opentofu-repo, url: "https://packages.opentofu.org/opentofu/tofu/gpgkey" }
   loop_control:
     label: "{{ item.name }}"
-  when: ansible_pkg_mgr == "apt"
   tags: opentofu
 
 - name: Dearmor the OpenTofu signing keys
@@ -45,7 +42,6 @@
   loop:
     - opentofu
     - opentofu-repo
-  when: ansible_pkg_mgr == "apt"
   tags: opentofu
 
 - name: Add the OpenTofu apt repository
@@ -55,7 +51,6 @@
     filename: opentofu
     state: present
     update_cache: true
-  when: ansible_pkg_mgr == "apt"
   tags: opentofu
 
 - name: Install OpenTofu
@@ -63,15 +58,4 @@
   ansible.builtin.apt:
     name: tofu
     state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "apt"
-  tags: opentofu
-
-# In the Arch repos, so none of the keyring dance above applies. The binary is
-# still `tofu`; the package is named opentofu.
-- name: Install OpenTofu on Arch
-  become: true
-  community.general.pacman:
-    name: opentofu
-    state: present
-  when: ansible_system == "Linux" and ansible_pkg_mgr == "pacman"
   tags: opentofu

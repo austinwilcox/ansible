@@ -1,5 +1,20 @@
 # Cargo-installed CLI utilities. Crate name and binary name differ for
 # worktrunk, so each entry carries both.
+# jellyfin-tui links against libmpv, D-Bus (MPRIS) and OpenSSL, so it needs
+# their -dev packages and pkg-config to find them. build-essential is listed
+# so `--tags cli-tools` works without packages.yml having run first.
+- name: Install build dependencies for cargo CLI tools
+  become: true
+  ansible.builtin.apt:
+    name:
+      - build-essential
+      - pkg-config
+      - libssl-dev
+      - libdbus-1-dev
+      - libmpv-dev
+    state: present
+  tags: cli-tools
+
 - name: Check which cargo CLI tools are already installed
   ansible.builtin.shell: "command -v {{ item.bin }}"
   register: cargo_tool_exists

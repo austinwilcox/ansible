@@ -1,3 +1,13 @@
+# Recent Node builds link against libatomic. A desktop install has it, and on a
+# full run build-essential pulls it in, but declare it so `--tags node` works
+# on a minimal system too.
+- name: Install Node runtime dependencies
+  become: true
+  ansible.builtin.apt:
+    name: libatomic1
+    state: present
+  tags: node
+
 - name: Check if Volta is installed
   ansible.builtin.shell: command -v volta
   register: volta_exists
@@ -34,4 +44,12 @@
 - name: Install Node with Volta
   ansible.builtin.command: "{{ home_dir }}/.volta/bin/volta install node"
   when: volta_node.rc != 0 or "runtime node" not in volta_node.stdout
+  tags: node
+
+# A global npm install is intercepted by Volta and tracked as a package.
+- name: Install pnpm with Volta
+  ansible.builtin.command: "{{ home_dir }}/.volta/bin/npm install -g pnpm"
+  args:
+    # Not ~/.volta/bin/pnpm: Volta creates that shim with every Node install.
+    creates: "{{ home_dir }}/.volta/tools/image/packages/pnpm"
   tags: node

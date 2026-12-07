@@ -2,6 +2,6 @@
 # its own schedule, and so actions/setup-python's pip cache has a file to key on.
 #
 # The full `ansible` bundle rather than ansible-core: local.yml uses
-# community.general modules (flatpak, pacman, snap, ufw, ...) that core omits.
+# community.general modules (flatpak, snap, ufw, ...) that core omits.
 ansible>=10,<13
 ansible-lint>=24.9,<26

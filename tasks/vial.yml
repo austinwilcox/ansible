@@ -1,0 +1,25 @@
+- name: Install AppImage runtime dependency
+  become: true
+  ansible.builtin.apt:
+    name: libfuse2t64
+    state: present
+  tags: vial
+
+- name: Install Vial
+  become: true
+  ansible.builtin.get_url:
+    url: "https://github.com/vial-kb/vial-gui/releases/download/v{{ vial_version }}/Vial-v{{ vial_version }}-x86_64.AppImage"
+    dest: /usr/local/bin/Vial
+    mode: "0755"
+  tags: vial
+
+# From get.vial.today: lets the logged-in user talk to Vial keyboards over
+# hidraw without running Vial as root.
+- name: Create udev rule for Vial keyboards
+  become: true
+  ansible.builtin.copy:
+    content: 'KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{serial}=="*vial:f64c2b3c*", MODE="0660", GROUP="users", TAG+="uaccess", TAG+="udev-acl"'
+    dest: /etc/udev/rules.d/59-vial.rules
+    mode: "0644"
+  notify: reload udev
+  tags: vial
