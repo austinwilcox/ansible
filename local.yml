@@ -2,6 +2,13 @@
   hosts: localhost
   gather_facts: true
   vars:
+    # Ubuntu 25.10+ makes sudo-rs the default `sudo`. It wraps the custom
+    # prompt Ansible passes with -p in its own text, so Ansible never
+    # recognises the password prompt and times out. The original sudo is still
+    # shipped as sudo.ws; use it when present (on 24.04 it is not, and plain
+    # sudo is the original anyway). The `is file` test runs on the controller,
+    # which is this same machine.
+    ansible_become_exe: "{{ 'sudo.ws' if '/usr/bin/sudo.ws' is file else 'sudo' }}"
     home_dir: "{{ lookup('env', 'HOME') }}"
     user: "{{ lookup('env', 'USER') }}"
     git_user_name: "Austin Wilcox"
